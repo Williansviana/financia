@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Minhas Despesas</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --accent: #2b6cb0;
+      --muted: #6b7280;
+      --danger: #e53e3e;
+      --warning: #d97706;
+      --success: #2f855a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: linear-gradient(180deg, #eef2ff 0%, var(--bg) 100%);
+      color: #0f172a;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 28px auto;
+      padding: 18px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    header h1 { margin: 0; font-size: 24px; color: var(--accent); }
+    header .user-info {
+      text-align: right;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .logout-btn {
+      background: #718096;
+      color: white;
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 20px;
+    }
+    @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 6px 18px rgba(15,23,42,0.06);
+    }
+    .month-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .expenses-list { display: flex; flex-direction: column; gap: 8px; }
+    .expense {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #f1f5f9;
+      background: white;
+    }
+    .meta { display: flex; gap: 10px; align-items: center; }
+    .status-icon { font-size: 14px; }
+    .paid { color: var(--success); }
+    .pending { color: var(--warning); }
+    .amount { font-weight: 700; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .controls { display: flex; gap: 6px; }
+    .btn {
+      padding: 6px 10px;
+      font-size: 13px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn-edit { background: #3182ce; color: white; }
+    .btn-delete { background: var(--danger); color: white; }
+    .btn-paid { background: var(--success); color: white; }
+
+    form .row { display: flex; gap: 8px; margin-bottom: 8px; }
+    form label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 6px; }
+    form input, form select {
+      padding: 10px;
+      border: 1px solid #e6e9ef;
+      border-radius: 8px;
+      width: 100%;
+    }
+    .submit-btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 10px 12px;
+      border-radius: 8px;
+      width: 100%;
+      font-size: 14px;
+      margin-top: 16px;
+      cursor: pointer;
+    }
+    .edit-options {
+      margin: 12px 0;
+      padding: 10px;
+      background: #f8fafc;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      font-size: 13px;
+    }
+    .edit-options label { display: flex; align-items: center; gap: 6px; }
+    footer {
+      text-align: center;
+      margin-top: 30px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .parcela { font-size: 11px; opacity: 0.8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Minhas Despesas</h1>
+        <div class="user-info">Olá, <span id="userName">Usuário</span>!</div>
+      </div>
+      <button class="logout-btn" id="logoutBtn">Sair</button>
+    </header>
+
+    <div class="grid">
+      <!-- Lista por mês -->
+      <section id="monthsContainer"></section>
+
+      <!-- Formulário -->
+      <aside class="card">
+        <h3 id="formTitle">Adicionar Lançamento</h3>
+        <form id="expenseForm">
+          <label>Descrição
+            <input type="text" id="desc" placeholder="Ex: Notebook, mensalidade..." required>
+          </label>
+
+          <div class="row">
+            <label style="width:120px">Data
+              <input type="date" id="date" required>
+            </label>
+            <label style="flex:1">Valor por parcela (R$)
+              <input id="value" type="number" step="0.01" min="0.01" placeholder="100.00" required>
+            </label>
+          </div>
+
+          <div class="row">
+            <label style="flex:1">Tipo
+              <select id="type">
+                <option value="expense">Despesa</option>
+                <option value="income">Receita</option>
+              </select>
+            </label>
+            <label style="width:100px">Parcelas
+              <input type="number" id="installments" min="1" max="48" value="1">
+            </label>
+          </div>
+
+          <div style="font-size:12px;color:var(--muted);margin:4px 0 12px">
+            <em>Ex: 3x de R$ 100 → digite 100 e 3 parcelas</em>
+          </div>
+
+          <div id="editOptions" class="edit-options" style="display:none">
+            <label>
+              <input type="checkbox" id="updateAllCheck"> 
+              Editar todas as parcelas
+            </label>
+            <div style="margin-top:4px">
+              <label>
+                <input type="checkbox" id="updatePaidCheck" checked>
+                Atualizar status "pago"
+              </label>
+            </div>
+          </div>
+
+          <button type="submit" class="submit-btn">Salvar</button>
+        </form>
+      </aside>
+    </div>
+
+    <footer>App educativo • Dados salvos no Firebase</footer>
+  </div>
+
+  <!-- 🔥 Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+    // 🔑 Substitua pelo seu Firebase config
+    const firebaseConfig = {
+  apiKey: "AIzaSyCIyQirRGA2V2ggyHLKfV95iAXqPiJdc7U",
+  authDomain: "financia-d1c0b.firebaseapp.com",
+  projectId: "financia-d1c0b",
+  storageBucket: "financia-d1c0b.firebasestorage.app",
+  messagingSenderId: "1011376232825",
+  appId: "1:1011376232825:web:41509b9961d48d103577a8"
+};
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const monthsContainer = document.getElementById('monthsContainer');
+    const expenseForm = document.getElementById('expenseForm');
+    const formTitle = document.getElementById('formTitle');
+    const editOptions = document.getElementById('editOptions');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const userNameSpan = document.getElementById('userName');
+    const today = new Date().toISOString().slice(0, 10);
+
+    let editingId = null;
+    let currentUser = null;
+
+    function formatoBRL(n) {
+      return (n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function addMonths(dateStr, months) {
+      const d = new Date(dateStr);
+      d.setMonth(d.getMonth() + months);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function getYearMonth(dateStr) {
+      return dateStr.slice(0, 7);
+    }
+
+    function formatMonthYear(dateStr) {
+      return new Date(dateStr).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+    }
+
+    function getBaseDesc(desc) {
+      return desc.replace(/\s*\(\d+\/\d+\)$/, '').trim();
+    }
+
+    function findParcelGroup(expense) {
+      const base = getBaseDesc(expense.desc);
+      return currentUser.expenses.filter(e =>
+        getBaseDesc(e.desc) === base &&
+        e.value === expense.value &&
+        e.type === expense.type &&
+        e.totalInstallments > 1
+      );
+    }
+
+    function render() {
+      monthsContainer.innerHTML = '';
+
+      if (!currentUser.expenses || currentUser.expenses.length === 0) {
+        monthsContainer.innerHTML = `
+          <div class="card">
+            <div style="text-align:center;padding:20px;color:var(--muted)">
+              Nenhuma despesa cadastrada.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const months = {};
+      currentUser.expenses.forEach(e => {
+        const key = getYearMonth(e.date);
+        if (!months[key]) months[key] = [];
+        months[key].push(e);
+      });
+
+      Object.keys(months).sort().reverse().forEach(key => {
+        const items = months[key];
+        const total = items.reduce((s, i) => s + (i.type === 'income' ? i.value : -i.value), 0);
+
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="month-header">
+            <div>${formatMonthYear(key + '-01')}</div>
+            <div>${formatoBRL(total)}</div>
+          </div>
+          <div class="expenses-list"></div>
+        `;
+
+        const list = card.querySelector('.expenses-list');
+        items.sort((a,b) => b.date.localeCompare(a.date)).forEach(e => {
+          const el = document.createElement('div');
+          el.className = 'expense';
+          const isPaid = e.paid;
+          const parcela = e.totalInstallments > 1 ? `<span class="parcela">(${e.installmentNumber}/${e.totalInstallments})</span>` : '';
+
+          el.innerHTML = `
+            <div class="meta">
+              <span class="status-icon ${isPaid ? 'paid' : 'pending'}">${isPaid ? '✅' : '⏳'}</span>
+              <div>
+                <div style="font-weight:600">${e.desc} ${parcela}</div>
+                <div class="muted">${e.date.slice(8,10)}/${e.date.slice(5,7)} • ${e.type === 'income' ? 'Receita' : 'Despesa'}</div>
+              </div>
+            </div>
+            <div>
+              <div class="amount">${e.type === 'income' ? '+' : '-'} ${formatoBRL(e.value)}</div>
+              <div class="controls">
+                ${e.type === 'expense' ? `<button class="btn btn-paid" onclick="onTogglePaid('${e.id}')">${isPaid ? 'Desfeito' : 'Pago'}</button>` : ''}
+                <button class="btn btn-edit" onclick="onEdit('${e.id}')">Editar</button>
+                <button class="btn btn-delete" onclick="onDelete('${e.id}')">Excluir</button>
+              </div>
+            </div>
+          `;
+          list.appendChild(el);
+        });
+
+        monthsContainer.appendChild(card);
+      });
+    }
+
+    auth.onAuthStateChanged(async user => {
+      if (!user) {
+        window.location.href = 'index.html';
+        return;
+      }
+
+      userNameSpan.textContent = user.displayName || user.email.split('@')[0];
+
+      currentUser = {
+        id: user.uid,
+        expenses: []
+      };
+
+      db.collection('expenses')
+        .where('userId', '==', user.uid)
+        .onSnapshot(snapshot => {
+          currentUser.expenses = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+          render();
+        });
+
+      document.getElementById('date').value = today;
+    });
+
+    expenseForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const desc = document.getElementById('desc').value.trim();
+      const date = document.getElementById('date').value;
+      const value = Number(document.getElementById('value').value);
+      const type = document.getElementById('type').value;
+      const installments = parseInt(document.getElementById('installments').value) || 1;
+
+      if (!desc || !date || !value || value <= 0) {
+        alert('Preencha todos os campos.');
+        return;
+      }
+
+      if (editingId) {
+        const exp = currentUser.expenses.find(e => e.id === editingId);
+        const shouldUpdateAll = document.getElementById('updateAllCheck')?.checked;
+
+        if (shouldUpdateAll) {
+          const group = findParcelGroup(exp);
+          const updatePaid = document.getElementById('updatePaidCheck').checked;
+          group.forEach(e => {
+            const data = { desc: desc + ` (${e.installmentNumber}/${installments})`, value, type };
+            if (updatePaid) data.paid = document.getElementById('updatePaidCheck').checked;
+            db.collection('expenses').doc(e.id).update(data);
+          });
+        } else {
+          db.collection('expenses').doc(editingId).update({ desc, date, value, type });
+        }
+
+        editingId = null;
+        formTitle.textContent = 'Adicionar Lançamento';
+        editOptions.style.display = 'none';
+      } else {
+        let currentDate = date;
+        for (let i = 1; i <= installments; i++) {
+          const finalDesc = installments > 1 ? `${desc} (${i}/${installments})` : desc;
+          db.collection('expenses').add({
+            userId: currentUser.id,
+            desc: finalDesc,
+            date: currentDate,
+            value,
+            type,
+            paid: false,
+            totalInstallments: installments,
+            installmentNumber: i
+          });
+          currentDate = addMonths(currentDate, 1);
+        }
+      }
+
+      expenseForm.reset();
+      document.getElementById('date').value = today;
+      document.getElementById('installments').value = 1;
+    });
+
+    logoutBtn.addEventListener('click', () => auth.signOut());
+
+    window.onEdit = (id) => {
+      const e = currentUser.expenses.find(x => x.id === id);
+      if (!e) return alert('Não encontrado');
+
+      editingId = id;
+      formTitle.textContent = 'Editar Lançamento';
+      document.getElementById('desc').value = getBaseDesc(e.desc);
+      document.getElementById('date').value = e.date;
+      document.getElementById('value').value = e.value;
+      document.getElementById('type').value = e.type;
+      document.getElementById('installments').value = 1;
+
+      const group = findParcelGroup(e);
+      editOptions.style.display = group ? 'block' : 'none';
+    };
+
+    window.onTogglePaid = (id) => {
+      const e = currentUser.expenses.find(x => x.id === id);
+      if (e.type === 'income') return;
+      db.collection('expenses').doc(id).update({ paid: !e.paid });
+    };
+
+    window.onDelete = (id) => {
+      if (confirm('Excluir este lançamento?')) {
+        db.collection('expenses').doc(id).delete();
+      }
+    };
+  </script>
+</body>
+</html>

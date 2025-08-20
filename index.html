@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Login - Minhas Despesas</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --accent: #2b6cb0;
+      --muted: #6b7280;
+      --danger: #e53e3e;
+      --success: #2f855a;
+    }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(180deg, #eef2ff 0%, var(--bg) 100%);
+      color: #0f172a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .login-box {
+      width: 100%;
+      max-width: 420px;
+      padding: 32px;
+      border-radius: 12px;
+      box-shadow: 0 6px 24px rgba(15,23,42,0.12);
+      background: var(--card);
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 24px;
+      color: var(--accent);
+      font-size: 22px;
+    }
+    .form-group {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #e6e9ef;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    button.ghost {
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid #dbeafe;
+    }
+    .links {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .links a {
+      color: var(--accent);
+      text-decoration: none;
+      margin: 0 8px;
+    }
+    .error {
+      color: var(--danger);
+      font-size: 13px;
+      margin: 8px 0;
+      padding: 8px;
+      background: #fee2e220;
+      border-radius: 6px;
+      display: none;
+    }
+    .success {
+      color: var(--success);
+      font-size: 13px;
+      margin: 8px 0;
+      padding: 8px;
+      background: #d1fae5;
+      border-radius: 6px;
+      display: none;
+    }
+    #logoutBtn {
+      background: #718096;
+      display: none;
+    }
+    .welcome {
+      text-align: center;
+      font-size: 16px;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="login-box" id="authScreen">
+    <h2 id="formTitle">Entrar</h2>
+
+    <div id="welcomeMsg" class="welcome" style="display:none"></div>
+
+    <div id="error" class="error"></div>
+    <div id="success" class="success"></div>
+
+    <form id="authForm">
+      <div class="form-group" id="nameGroup" style="display:none">
+        <label for="name">Nome Completo</label>
+        <input type="text" id="name" placeholder="Seu nome" />
+      </div>
+
+      <div class="form-group">
+        <label for="email">E-mail</label>
+        <input type="email" id="email" placeholder="seu@email.com" required />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Senha</label>
+        <input type="password" id="password" placeholder="Sua senha" required />
+      </div>
+
+      <button type="submit" id="submitBtn">Entrar</button>
+      <button type="button" id="resetPasswordBtn" class="ghost" style="display:none">Esqueci a senha</button>
+      <button type="button" id="logoutBtn">Sair</button>
+    </form>
+
+    <div class="links">
+      <span id="toggleText">Não tem conta?</span>
+      <a href="#" id="toggleLink">Criar conta</a>
+      <a href="#" id="backToLogin" style="display:none">Voltar ao login</a>
+    </div>
+  </div>
+
+  <!-- 🔥 Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script>
+    // 🔑 Substitua pelo seu Firebase config
+   const firebaseConfig = {
+  apiKey: "AIzaSyCIyQirRGA2V2ggyHLKfV95iAXqPiJdc7U",
+  authDomain: "financia-d1c0b.firebaseapp.com",
+  projectId: "financia-d1c0b",
+  storageBucket: "financia-d1c0b.firebasestorage.app",
+  messagingSenderId: "1011376232825",
+  appId: "1:1011376232825:web:41509b9961d48d103577a8"
+};
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+
+    const formTitle = document.getElementById('formTitle');
+    const nameGroup = document.getElementById('nameGroup');
+    const nameInput = document.getElementById('name');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const authForm = document.getElementById('authForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const resetPasswordBtn = document.getElementById('resetPasswordBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const toggleLink = document.getElementById('toggleLink');
+    const backToLogin = document.getElementById('backToLogin');
+    const toggleText = document.getElementById('toggleText');
+    const errorDiv = document.getElementById('error');
+    const successDiv = document.getElementById('success');
+    const welcomeMsg = document.getElementById('welcomeMsg');
+
+    let isLogin = true;
+    let isResetMode = false;
+
+    function showForm(mode) {
+      authForm.reset();
+      errorDiv.style.display = 'none';
+      successDiv.style.display = 'none';
+      welcomeMsg.style.display = 'none';
+
+      if (mode === 'register') {
+        formTitle.textContent = 'Criar Conta';
+        nameGroup.style.display = 'block';
+        submitBtn.textContent = 'Cadastrar';
+        toggleText.style.display = 'none';
+        toggleLink.style.display = 'none';
+        backToLogin.style.display = 'inline';
+        resetPasswordBtn.style.display = 'none';
+        logoutBtn.style.display = 'none';
+      } else if (mode === 'login') {
+        formTitle.textContent = 'Entrar';
+        nameGroup.style.display = 'none';
+        submitBtn.textContent = 'Entrar';
+        toggleText.style.display = 'inline';
+        toggleLink.style.display = 'inline';
+        backToLogin.style.display = 'none';
+        resetPasswordBtn.style.display = 'inline';
+        logoutBtn.style.display = 'none';
+      } else if (mode === 'reset') {
+        formTitle.textContent = 'Recuperar Senha';
+        nameGroup.style.display = 'none';
+        submitBtn.textContent = 'Enviar E-mail';
+        toggleText.style.display = 'none';
+        toggleLink.style.display = 'none';
+        backToLogin.style.display = 'inline';
+        resetPasswordBtn.style.display = 'none';
+        logoutBtn.style.display = 'none';
+      } else if (mode === 'loggedIn') {
+        formTitle.textContent = 'Você está logado!';
+        nameGroup.style.display = 'none';
+        submitBtn.style.display = 'none';
+        toggleText.style.display = 'none';
+        toggleLink.style.display = 'none';
+        backToLogin.style.display = 'none';
+        resetPasswordBtn.style.display = 'none';
+      }
+    }
+
+    toggleLink.addEventListener('click', (e) => {
+      e.preventDefault();
+      showForm('register');
+    });
+
+    backToLogin.addEventListener('click', (e) => {
+      e.preventDefault();
+      showForm('login');
+    });
+
+    resetPasswordBtn.addEventListener('click', () => {
+      isResetMode = true;
+      showForm('reset');
+    });
+
+    authForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = emailInput.value;
+      const password = passwordInput.value;
+      const name = nameInput.value.trim();
+
+      if (isResetMode) {
+        auth.sendPasswordResetEmail(email)
+          .then(() => {
+            successDiv.textContent = 'E-mail de recuperação enviado!';
+            successDiv.style.display = 'block';
+            authForm.reset();
+          })
+          .catch(err => {
+            errorDiv.textContent = err.message;
+            errorDiv.style.display = 'block';
+          });
+        return;
+      }
+
+      if (!isLogin) {
+        if (!name) {
+          errorDiv.textContent = 'Por favor, digite seu nome.';
+          errorDiv.style.display = 'block';
+          return;
+        }
+        auth.createUserWithEmailAndPassword(email, password)
+          .then(cred => {
+            return cred.user.updateProfile({ displayName: name });
+          })
+          .then(() => {
+            successDiv.textContent = 'Conta criada com sucesso!';
+            successDiv.style.display = 'block';
+          })
+          .catch(err => {
+            errorDiv.textContent = err.message;
+            errorDiv.style.display = 'block';
+          });
+      } else {
+        auth.signInWithEmailAndPassword(email, password)
+          .catch(err => {
+            errorDiv.textContent = err.message;
+            errorDiv.style.display = 'block';
+          });
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      auth.signOut();
+    });
+
+    auth.onAuthStateChanged(user => {
+      if (user) {
+        const name = user.displayName || user.email.split('@')[0];
+        welcomeMsg.textContent = `Olá, ${name}!`;
+        welcomeMsg.style.display = 'block';
+        showForm('loggedIn');
+        logoutBtn.style.display = 'block';
+
+        setTimeout(() => {
+          window.location.href = 'app.html';
+        }, 1500);
+      } else {
+        if (!isResetMode && !authForm.querySelector('input:focus')) {
+          showForm('login');
+          logoutBtn.style.display = 'none';
+        }
+      }
+    });
+  </script>
+</body>
+</html>
